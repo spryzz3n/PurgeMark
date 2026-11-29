@@ -10,13 +10,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
+        # libgtk-4-dev makes CMake build purgemark-gui as well. FTXUI for the
+        # terminal UI is fetched by CMake.
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++ libssl-dev nlohmann-json3-dev
+          sudo apt-get install -y cmake ninja-build g++ libssl-dev nlohmann-json3-dev libgtk-4-dev
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
           cmake --build build
+      - name: Check that all three front ends were built
+        run: |
+          for bin in pmark purgemark purgemark-gui; do
+            test -x "build/$bin" || { echo "missing build/$bin"; exit 1; }
+          done
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
       - uses: actions/setup-node@v4
@@ -24,3 +31,26 @@ jobs:
           node-version: 22
       - name: Verifier cross-implementation test
         run: node verifier/test.js
+
+  android:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests, lint and debug build
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Keep the lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint
+          path: android/app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
