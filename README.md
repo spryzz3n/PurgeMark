@@ -24,10 +24,13 @@ Early, and not something to point at a disk you care about yet. What exists and 
 - signed certificates, a command-line verifier and a browser verifier
 - refusing to touch disks that are mounted, used as swap, or part of LVM/RAID/LUKS
 - refusing NVMe erases that reach the whole controller while another namespace on it is in use
+- an optional full read-back after an overwrite, instead of the default sample (tried on a loop device rather than a VM)
 
-Written but not yet run on real hardware: NVMe Sanitize and ATA SANITIZE. QEMU doesn't emulate either, so they're marked experimental. The UI lists them when a drive supports them but never picks them by default. ATA Security Erase isn't implemented, on purpose: if it fails halfway the drive can stay password-locked.
+Written but not yet run on real hardware: NVMe Sanitize and ATA SANITIZE. QEMU doesn't emulate either, so they're marked experimental. The UI lists them when a drive supports them but never picks them by default, and ATA SANITIZE stays off entirely for drives behind a USB bridge. ATA Security Erase isn't implemented, on purpose: if it fails halfway the drive can stay password-locked.
 
-An Android app for phones is in progress.
+The check for a hidden area on SATA drives (HPA or DCO) is also only covered by unit tests so far. A real-drive test is next.
+
+An Android app for phones is in progress. It builds and runs in the emulator, but hasn't been tried on a real phone yet.
 
 ## How it works
 
@@ -37,7 +40,7 @@ An Android app for phones is in progress.
    - Overwrite writes the whole disk once with an AES-256-CTR keystream, or zeros if you ask for them.
    - Firmware methods hand the job to the drive.
 4. **Check.**
-   - After an overwrite, about 1000 random 64 KiB regions are read back with `O_DIRECT` (so the page cache can't fake a pass) and compared with the keystream. The keystream can be regenerated at any offset, which is why random data can still be checked.
+   - After an overwrite, about 1000 random 64 KiB regions are read back with `O_DIRECT` (so the page cache can't fake a pass) and compared with the keystream. The keystream can be regenerated at any offset, which is why random data can still be checked. If you'd rather check every byte, the full read-back option does that, at the cost of roughly doubling the time.
    - For firmware methods the expected contents aren't known in advance, so random "canaries" are written into the sampled regions first and every one of them has to be gone afterwards. That also catches a drive that reports success without erasing anything.
 5. **Sign.** The result goes into a JSON certificate. The signature covers the RFC 8785 canonical form, so reformatting the file doesn't break it. [docs/certificates.md](docs/certificates.md) explains the format and what a valid signature does and doesn't prove.
 
