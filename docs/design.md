@@ -28,6 +28,8 @@ After a firmware erase the drive decides what's left (zeros, ones, or ciphertext
 
 The sample positions come from a seed that's recorded in the certificate, and the first and last regions are always included, because that's where partition tables live.
 
+A sample catches an erase that failed or stopped part way, but it can miss a small patch that was skipped. So after an overwrite there's also the option of reading the whole disk back (`--full-verify`, or a checkbox in the GTK and terminal apps). It takes about as long as the overwrite did. The certificate records which of the two ran and how much of the disk was read. Firmware erases always stay sampled, since there's no known content to compare a full read against.
+
 ## Safety checks before anything is written
 
 A disk is refused if it's:
