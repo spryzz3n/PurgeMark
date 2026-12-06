@@ -30,7 +30,7 @@ Written but not yet run on real hardware: NVMe Sanitize and ATA SANITIZE. QEMU d
 
 The check for a hidden area on SATA drives (HPA or DCO) is also only covered by unit tests so far. A real-drive test is next.
 
-An Android app for phones is in progress. It builds and runs in the emulator, but hasn't been tried on a real phone yet.
+An Android app for phones is in progress. It builds and runs in the emulator, but hasn't been tried on a real phone yet. [docs/android.md](docs/android.md) describes how it works and what's still missing.
 
 ## How it works
 
@@ -101,9 +101,11 @@ cli/       the pmark command
 gui/       the purgemark-gui GTK4 app the ISO boots into
 tui/       the purgemark terminal UI
 verifier/  browser verifier and its cross-implementation test
+android/   the phone app
 iso/       live-build config, kiosk service, boot settings
+site/      the project website
 tests/     unit tests, plus the destructive integration test
-docs/      design notes, certificate format, testing, history
+docs/      design notes, certificate format, Android, testing, history
 ```
 
 ## License
