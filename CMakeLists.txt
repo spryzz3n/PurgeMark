@@ -85,4 +85,6 @@ if(PM_BUILD_TESTS)
     target_link_libraries(test_${t} PRIVATE pmcore pm_warnings)
     add_test(NAME ${t} COMMAND test_${t})
   endforeach()
+  # Builds certificate chains to test the record checks against.
+  target_link_libraries(test_android PRIVATE OpenSSL::Crypto)
 endif()
