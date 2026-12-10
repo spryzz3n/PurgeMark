@@ -87,6 +87,35 @@ std::optional<Attestation> read_attestation(X509* leaf) {
     return a;
 }
 
+// The chain has to be a real certificate path: every certificate above the leaf
+// must be a CA allowed to sign certificates, with names, path lengths and critical
+// extensions as X.509 requires, ending in a self-signed root. Checking only that
+// each certificate is signed by the next one isn't enough: an attestation key is a
+// signing key, so whoever holds one can put a certificate of their own under it.
+// Times aren't checked, because a record has to stay checkable after its short-lived
+// certificates expire, and phone clocks can be wrong when the key is made.
+bool chain_is_valid(const std::vector<X509Ptr>& chain) {
+    std::unique_ptr<X509_STORE, decltype(&X509_STORE_free)> store(X509_STORE_new(), X509_STORE_free);
+    auto free_stack = [](STACK_OF(X509)* s) { sk_X509_free(s); };  // frees the stack, not the certificates
+    std::unique_ptr<STACK_OF(X509), decltype(free_stack)> middle(sk_X509_new_null(), free_stack);
+    std::unique_ptr<X509_STORE_CTX, decltype(&X509_STORE_CTX_free)> ctx(X509_STORE_CTX_new(), X509_STORE_CTX_free);
+    if (!store || !middle || !ctx) return false;
+    if (X509_STORE_add_cert(store.get(), chain.back().get()) != 1) return false;
+    for (std::size_t i = 1; i + 1 < chain.size(); ++i) {
+        if (sk_X509_push(middle.get(), chain[i].get()) <= 0) return false;
+    }
+    if (X509_STORE_CTX_init(ctx.get(), store.get(), chain.front().get(), middle.get()) != 1) return false;
+    X509_STORE_CTX_set_flags(ctx.get(), X509_V_FLAG_NO_CHECK_TIME);
+    if (X509_verify_cert(ctx.get()) != 1) return false;
+    // Every certificate in the record has to be on the path, in the order given.
+    STACK_OF(X509)* path = X509_STORE_CTX_get0_chain(ctx.get());
+    if (static_cast<std::size_t>(sk_X509_num(path)) != chain.size()) return false;
+    for (std::size_t i = 0; i < chain.size(); ++i) {
+        if (X509_cmp(sk_X509_value(path, static_cast<int>(i)), chain[i].get()) != 0) return false;
+    }
+    return true;
+}
+
 bool verify_ecdsa(EVP_PKEY* key, const std::string& message, const std::vector<std::uint8_t>& signature) {
     std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
     if (!ctx || EVP_DigestVerifyInit(ctx.get(), nullptr, EVP_sha256(), nullptr, key) != 1) return false;
@@ -166,11 +195,7 @@ AndroidRecordCheck check_android_record(const json& record,
         }
         if (chain.size() < 2) return stop("attestation chain is too short");
 
-        out.chain_ok = true;
-        for (std::size_t i = 0; i < chain.size(); ++i) {
-            X509* issuer = chain[std::min(i + 1, chain.size() - 1)].get();  // the root signs itself
-            if (X509_verify(chain[i].get(), X509_get0_pubkey(issuer)) != 1) out.chain_ok = false;
-        }
+        out.chain_ok = chain_is_valid(chain);
         X509* root = chain.back().get();
         out.root_sha256 = public_key_sha256(root);
         if (roots_pem) out.root_trusted = root_in_pem(root, *roots_pem);

@@ -2,7 +2,7 @@
 
 The Android app resets a phone and leaves behind a signed record of what the phone was and how its storage was protected just before the reset. A computer running `pmark` (the station) hands the phone a one-time challenge and checks the record afterwards.
 
-This is still in progress. The app builds and runs in the emulator, but the whole flow, including the factory reset, hasn't been tried on a real phone. Don't rely on a `PASSED` result yet either; [what's missing](#whats-missing) explains why.
+This is still in progress. The app builds and runs in the emulator, but the whole flow, including the factory reset, hasn't been tried on a real phone. `verify` also leaves out some checks, listed under [what's missing](#whats-missing), so treat a `PASSED` as strong evidence rather than proof.
 
 ## Why a factory reset
 
@@ -56,7 +56,7 @@ There's no serial number or IMEI, because Android 10 and later don't let ordinar
 | Line | Meaning |
 |---|---|
 | `signature` | the record was signed by the key in the first certificate and hasn't changed since |
-| `chain` | each certificate is signed by the next one |
+| `chain` | the certificates form a valid path from the key up to a self-signed root: each one is signed by the next, and each signer is a CA allowed to sign certificates |
 | `attested level` | where the attestation says the key lives: `strongbox`, `tee` or `software` |
 | `challenge bound` | the challenge in the record is the one in the attestation |
 | `station challenge` | it's also the one in your challenge file |
@@ -74,8 +74,7 @@ The result is `PASSED` (exit code 0) only if all of these hold, the key isn't a 
 
 `verify` doesn't do all the checks an attestation needs:
 
-- It doesn't check that each certificate was allowed to issue the one below it. Someone with an attested key from any real phone could use it to sign a made-up certificate and get a forged record to pass. This has to be fixed before `PASSED` means anything.
-- It doesn't check certificate expiry or Google's list of revoked attestation keys.
+- It doesn't check Google's list of revoked attestation keys. It also ignores certificate dates on purpose: attestation certificates are short-lived and phone clocks can be wrong, and a record should still check out later.
 - It doesn't check that the key was made by the PurgeMark app, or that the phone was running verified, locked software.
 
 There's also no step yet that turns a record into a PurgeMark certificate, so `pmark verify-cert` and the browser verifier don't accept these files.
