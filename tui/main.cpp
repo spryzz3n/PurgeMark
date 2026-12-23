@@ -28,6 +28,7 @@
 #include "pm/erase.hpp"
 #include "pm/probe.hpp"
 #include "pm/safety.hpp"
+#include "pm/text.hpp"
 
 using namespace ftxui;
 namespace fs = std::filesystem;
@@ -396,6 +397,10 @@ private:
         if (!r) return;
         if (confirm_text_ != confirm_token(r->device)) {
             setup_error_ = "Confirmation does not match. Nothing was written.";
+            return;
+        }
+        if (!pm::is_valid_utf8(operator_name_)) {
+            setup_error_ = "The operator name is not valid UTF-8. Nothing was written.";
             return;
         }
         // Re-check right before writing: the drive may have been swapped or mounted meanwhile.

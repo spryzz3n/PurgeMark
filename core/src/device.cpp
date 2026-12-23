@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "fd.hpp"
+#include "pm/text.hpp"
 
 namespace fs = std::filesystem;
 
@@ -47,6 +48,10 @@ std::string read_attr(const fs::path& p) {
     std::getline(in, line);
     return trim(line);
 }
+
+// Drives can put any bytes in their identity strings, and those end up on screen
+// and in the certificate, so they have to be valid UTF-8.
+std::string read_identity(const fs::path& p) { return escape_invalid_utf8(read_attr(p)); }
 
 bool read_flag(const fs::path& p) { return read_attr(p) == "1"; }
 
@@ -169,10 +174,10 @@ std::optional<Device> describe(const SystemRoots& roots, const std::string& name
     if (read_flag(entry / "hidden")) return std::nullopt;
 
     d.bus = detect_bus(name, entry);
-    d.model = read_attr(entry / "device" / "model");
-    d.serial = read_attr(entry / "device" / "serial");  // NVMe exposes this; SCSI/SATA don't
-    d.firmware = read_attr(entry / "device" / "firmware_rev");
-    if (d.firmware.empty()) d.firmware = read_attr(entry / "device" / "rev");
+    d.model = read_identity(entry / "device" / "model");
+    d.serial = read_identity(entry / "device" / "serial");  // NVMe exposes this; SCSI/SATA don't
+    d.firmware = read_identity(entry / "device" / "firmware_rev");
+    if (d.firmware.empty()) d.firmware = read_identity(entry / "device" / "rev");
     d.rotational = read_flag(entry / "queue" / "rotational");
     d.removable = read_flag(entry / "removable");
     d.read_only = read_flag(entry / "ro");

@@ -42,7 +42,8 @@ struct CertificateInput {
 //  - "operator-key": a long-lived key the verifier can pin with --trusted-key.
 enum class Attestation { SelfAttested, OperatorKey };
 
-// Builds the unsigned certificate body.
+// Builds the unsigned certificate body. Bytes that aren't valid UTF-8 are escaped as
+// \xNN, so no text in the input can keep the certificate from being signed.
 nlohmann::json make_certificate_body(const CertificateInput& in);
 
 // Adds a "signer" block, signs the RFC 8785 canonical form of everything

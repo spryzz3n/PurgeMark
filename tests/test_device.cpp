@@ -199,6 +199,18 @@ int main() {
         CHECK(mounted && pm::erase_blockers(*mounted).size() == 1);
     }
 
+    // Drives can report any bytes; what we keep is always valid UTF-8.
+    {
+        const fs::path sys3 = root / "sys3";
+        const auto odd = add_disk(sys3, "pci0000:00/0000:00:1d.0/nvme/nvme0", "nvme0n1", "2048", false);
+        put(odd / "device" / "model", "Disk\xFF");
+        put(odd / "device" / "serial", "SN\xC3(1");
+        put(odd / "device" / "firmware_rev", "\x80");
+        const pm::SystemRoots roots{sys3, root / "none", root / "none", [](const std::string&) { return false; }};
+        const auto d = pm::find_device("nvme0n1", roots);
+        CHECK(d && d->model == "Disk\\xFF" && d->serial == "SN\\xC3(1" && d->firmware == "\\x80");
+    }
+
     fs::remove_all(root);
     return finish("device");
 }

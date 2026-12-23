@@ -34,6 +34,7 @@ add_library(pmcore
   core/src/overwrite.cpp
   core/src/probe.cpp
   core/src/safety.cpp
+  core/src/text.cpp
   core/src/verify.cpp
 )
 target_include_directories(pmcore PUBLIC core/include)
@@ -85,6 +86,8 @@ if(PM_BUILD_TESTS)
     target_link_libraries(test_${t} PRIVATE pmcore pm_warnings)
     add_test(NAME ${t} COMMAND test_${t})
   endforeach()
+  add_test(NAME cli_invalid_text
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_invalid_text.sh $<TARGET_FILE:pmark>)
   # Builds certificate chains to test the record checks against.
   target_link_libraries(test_android PRIVATE OpenSSL::Crypto)
   target_compile_definitions(test_android PRIVATE PM_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")

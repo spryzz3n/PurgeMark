@@ -51,6 +51,8 @@ The signature is Ed25519 over the [RFC 8785](https://www.rfc-editor.org/rfc/rfc8
 
 To keep the C++ and JavaScript implementations in exact agreement, certificates only use integers within ±2^53, never floats. The 64-bit sample seed is stored as a string for the same reason. Both verifiers also refuse a file with a number written with a decimal point or exponent (JavaScript would read `1.0` as `1`, C++ as a float) or with a key repeated inside one object (parsers disagree on which copy wins), so a certificate can't read one way in one verifier and another way in the other. The JavaScript verifier is tested against a certificate signed by the C++ tool that includes non-ASCII text and a character outside the Basic Multilingual Plane.
 
+Strings have to be valid UTF-8. If a drive reports a model or serial with bytes that aren't, or an error message contains some, each of those bytes is written as `\xNN` (its value in hex), so the erase still gets a certificate.
+
 ## What a valid signature proves
 
 It proves the file hasn't changed since it was signed. Who signed it depends on the key:

@@ -17,6 +17,7 @@
 #include "pm/erase.hpp"
 #include "pm/probe.hpp"
 #include "pm/safety.hpp"
+#include "pm/text.hpp"
 
 namespace fs = std::filesystem;
 
@@ -106,6 +107,13 @@ int cmd_erase(const std::vector<std::string_view>& argv) {
         return 2;
     }
     const Args& args = parsed.value();
+
+    for (const char* name : {"operator", "org"}) {
+        if (!pm::is_valid_utf8(args.get(name))) {
+            std::cerr << "pmark: --" << name << " is not valid UTF-8; nothing was written\n";
+            return 2;
+        }
+    }
 
     pm::EraseJob job;
     job.allow_experimental = args.has("experimental");

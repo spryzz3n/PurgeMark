@@ -122,6 +122,20 @@ int main() {
         }
     }
 
+    // Bytes that aren't valid UTF-8 are escaped, whichever way the drive is asked
+    {
+        auto raw = frozen_hdd();
+        set_ata_string(raw, 10, 19, "SN\xFF" "1");
+        const auto ata = pm::parse_ata_identify(raw);
+        CHECK(ata && ata->serial == "SN\\xFF1");
+
+        pm::NvmeIdentifyData ctrl{};
+        std::memcpy(ctrl.data() + 4, "SN\xFF" "1", 4);
+        std::memcpy(ctrl.data() + 24, "Disk\xC3", 5);
+        const auto nvme = pm::parse_nvme_identify_ctrl(ctrl);
+        CHECK(nvme && nvme->serial == "SN\\xFF1" && nvme->model == "Disk\\xC3");
+    }
+
     // ATA: corrupted checksum is rejected
     {
         auto raw = sata_ssd();

@@ -12,6 +12,7 @@
 #include <numeric>
 
 #include "fd.hpp"
+#include "pm/text.hpp"
 
 namespace pm {
 
@@ -32,7 +33,7 @@ std::string ata_string(std::span<const std::uint8_t, 512> raw, std::size_t first
     }
     s.erase(std::find_if(s.rbegin(), s.rend(), [](char c) { return c != ' ' && c != '\0'; }).base(), s.end());
     s.erase(s.begin(), std::find_if(s.begin(), s.end(), [](char c) { return c != ' '; }));
-    return s;
+    return escape_invalid_utf8(s);
 }
 
 // Words 89/90: bit 15 selects the extended format (bits 14:0) over the short one

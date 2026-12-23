@@ -9,6 +9,7 @@
 #include "pm/canonical_json.hpp"
 #include "pm/certificate.hpp"
 #include "pm/crypto.hpp"
+#include "pm/text.hpp"
 
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -81,6 +82,54 @@ static void test_hidden_area_field() {
     CHECK(!pm::make_certificate_body(in)["device"].contains("hidden_area_check"));
     in.device.hidden_area_unchecked = true;
     CHECK(pm::make_certificate_body(in)["device"]["hidden_area_check"] == "incomplete");
+}
+
+static void test_utf8_escape() {
+    for (const std::string good : {"", "plain", "\u0930\u0935\u093f", "\u20ac\U0001F600", "back\\slash"}) {
+        CHECK(pm::is_valid_utf8(good) && pm::escape_invalid_utf8(good) == good);
+    }
+    const auto escapes = [](const std::string& bad, const std::string& want) {
+        return !pm::is_valid_utf8(bad) && pm::escape_invalid_utf8(bad) == want && pm::is_valid_utf8(want);
+    };
+    CHECK(escapes("a\xFF" "b", "a\\xFFb"));
+    CHECK(escapes("\xC3\x28", "\\xC3("));                        // missing continuation byte
+    CHECK(escapes("x\xE2\x82", "x\\xE2\\x82"));                 // cut off at the end
+    CHECK(escapes("\xED\xA0\x80", "\\xED\\xA0\\x80"));        // surrogate
+    CHECK(escapes("\xC0\xAF", "\\xC0\\xAF"));                   // overlong
+    CHECK(escapes("\xF4\x90\x80\x80", "\\xF4\\x90\\x80\\x80"));  // past U+10FFFF
+    CHECK(escapes("\xFF\u20ac", "\\xFF\u20ac"));                 // good text after a bad byte survives
+}
+
+// By the time a certificate is signed the drive is already erased, so no text may stop it.
+static void test_invalid_text_still_signs() {
+    const std::string bad = "bad\xFF";
+    pm::CertificateInput in;
+    in.device.model = in.device.serial = in.device.firmware = bad;
+    in.operator_name = in.organization = bad;
+    in.sanitization.pattern = in.sanitization.error = bad;
+    in.verification.error = bad;
+    const auto key = pm::SigningKey::generate();
+    const auto cert = pm::sign_certificate(pm::make_certificate_body(in), key, pm::Attestation::OperatorKey);
+    CHECK(static_cast<bool>(cert));
+    if (!cert) return;
+    const std::string want = "bad\\xFF";
+    CHECK(cert->at("device").at("model") == want && cert->at("device").at("serial") == want);
+    CHECK(cert->at("device").at("firmware") == want);
+    CHECK(cert->at("operator").at("name") == want && cert->at("operator").at("organization") == want);
+    CHECK(cert->at("sanitization").at("pattern") == want && cert->at("sanitization").at("error") == want);
+    CHECK(cert->at("verification").at("error") == want);
+
+    const fs::path dir = fs::temp_directory_path() / "pm-test-invalid-text";
+    fs::remove_all(dir);
+    const auto path = pm::save_certificate(cert.value(), dir.string());
+    CHECK(static_cast<bool>(path));
+    if (path) {
+        std::ifstream file(path.value());
+        const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        const auto parsed = pm::parse_strict(text);
+        CHECK(parsed && pm::verify_certificate(parsed.value(), key.public_raw()).trusted);
+    }
+    fs::remove_all(dir);
 }
 
 static void test_certificate() {
@@ -167,6 +216,8 @@ int main() {
     test_canonical();
     test_base64();
     test_certificate();
+    test_utf8_escape();
+    test_invalid_text_still_signs();
     test_hidden_area_field();
     test_key_files();
     test_keystream();

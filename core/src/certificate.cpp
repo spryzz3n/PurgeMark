@@ -8,6 +8,7 @@
 #include <filesystem>
 
 #include "pm/canonical_json.hpp"
+#include "pm/text.hpp"
 
 namespace pm {
 
@@ -17,6 +18,17 @@ namespace {
 
 const char* attestation_name(Attestation a) {
     return a == Attestation::OperatorKey ? "operator-key" : "self-attested";
+}
+
+// Signing refuses text that isn't valid UTF-8, and by then the drive is already
+// erased. Error messages and image names can carry any bytes, so escape them here.
+void escape_strings(json& value) {
+    if (value.is_string()) {
+        auto& s = value.get_ref<std::string&>();
+        s = escape_invalid_utf8(s);
+    } else if (value.is_structured()) {
+        for (auto& item : value) escape_strings(item);
+    }
 }
 
 }  // namespace
@@ -81,6 +93,7 @@ json make_certificate_body(const CertificateInput& in) {
     if (!in.operator_name.empty() || !in.organization.empty()) {
         body["operator"] = {{"name", in.operator_name}, {"organization", in.organization}};
     }
+    escape_strings(body);
     return body;
 }
 

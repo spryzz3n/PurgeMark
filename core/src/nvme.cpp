@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "fd.hpp"
+#include "pm/text.hpp"
 
 namespace pm {
 
@@ -27,11 +28,11 @@ std::uint32_t le32(std::span<const std::uint8_t> raw, std::size_t off) {
            static_cast<std::uint32_t>(raw[off + 2]) << 16 | static_cast<std::uint32_t>(raw[off + 3]) << 24;
 }
 
-// NVMe strings are plain ASCII, space padded.
+// NVMe strings are meant to be plain ASCII, space padded. Not every drive sticks to that.
 std::string nvme_string(std::span<const std::uint8_t, 4096> raw, std::size_t off, std::size_t len) {
     std::string s(reinterpret_cast<const char*>(raw.data() + off), len);
     s.erase(std::find_if(s.rbegin(), s.rend(), [](char c) { return c != ' ' && c != '\0'; }).base(), s.end());
-    return s;
+    return escape_invalid_utf8(s);
 }
 
 std::string status_message(const char* what, int rc) {

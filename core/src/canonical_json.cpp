@@ -7,33 +7,21 @@
 #include <utility>
 #include <vector>
 
+#include "pm/text.hpp"
+
 namespace pm {
 
 namespace {
 
 constexpr std::int64_t kMaxSafeInteger = (std::int64_t{1} << 53) - 1;
 
-// Decodes UTF-8 to UTF-16 code units; nullopt on malformed input
-// (overlongs, surrogates, out-of-range code points, truncation).
+// Decodes UTF-8 to UTF-16 code units; nullopt on malformed input.
 std::optional<std::u16string> utf8_to_utf16(const std::string& s) {
     std::u16string out;
     for (std::size_t i = 0; i < s.size();) {
-        const auto b0 = static_cast<unsigned char>(s[i]);
-        std::uint32_t cp = 0;
-        std::size_t len = 0;
-        if (b0 < 0x80) cp = b0, len = 1;
-        else if ((b0 & 0xE0) == 0xC0) cp = b0 & 0x1FU, len = 2;
-        else if ((b0 & 0xF0) == 0xE0) cp = b0 & 0x0FU, len = 3;
-        else if ((b0 & 0xF8) == 0xF0) cp = b0 & 0x07U, len = 4;
-        else return std::nullopt;
-        if (i + len > s.size()) return std::nullopt;
-        for (std::size_t k = 1; k < len; ++k) {
-            const auto b = static_cast<unsigned char>(s[i + k]);
-            if ((b & 0xC0) != 0x80) return std::nullopt;
-            cp = (cp << 6) | (b & 0x3FU);
-        }
-        static constexpr std::uint32_t min_for_len[] = {0, 0, 0x80, 0x800, 0x10000};
-        if (cp < min_for_len[len] || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return std::nullopt;
+        const auto c = decode_utf8(s, i);
+        if (!c) return std::nullopt;
+        std::uint32_t cp = c->code_point;
         if (cp >= 0x10000) {
             cp -= 0x10000;
             out.push_back(static_cast<char16_t>(0xD800 + (cp >> 10)));
@@ -41,7 +29,7 @@ std::optional<std::u16string> utf8_to_utf16(const std::string& s) {
         } else {
             out.push_back(static_cast<char16_t>(cp));
         }
-        i += len;
+        i += c->length;
     }
     return out;
 }
@@ -90,7 +78,7 @@ Result<bool> write_value(const nlohmann::json& v, std::string& out) {
         case json::value_t::number_float: return Result<bool>::fail("floating-point numbers are not allowed");
         case json::value_t::string: {
             const auto& s = v.get_ref<const std::string&>();
-            if (!utf8_to_utf16(s)) return Result<bool>::fail("string is not valid UTF-8");
+            if (!is_valid_utf8(s)) return Result<bool>::fail("string is not valid UTF-8");
             write_string(s, out);
             break;
         }
