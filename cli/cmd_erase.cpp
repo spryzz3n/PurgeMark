@@ -49,8 +49,15 @@ constexpr const char* kEraseUsage =
     "  --image                target is an image file or loop device (testing)\n";
 
 std::atomic<bool> g_cancel{false};
+volatile std::sig_atomic_t g_firmware = 0;  // the erase can't be stopped, so say so instead
 
-extern "C" void on_sigint(int) { g_cancel.store(true); }
+extern "C" void on_sigint(int) {
+    g_cancel.store(true);
+    if (g_firmware) {
+        static constexpr char msg[] = "\npmark: a firmware erase can't be stopped; keep the machine on until it finishes\n";
+        [[maybe_unused]] const auto n = ::write(STDERR_FILENO, msg, sizeof msg - 1);
+    }
+}
 
 class ProgressPrinter {
 public:
@@ -277,6 +284,8 @@ int cmd_erase(const std::vector<std::string_view>& argv) {
         return 1;
     }
 
+    g_firmware = !pm::can_cancel(job.method);
+    if (g_firmware) std::cerr << "note   : " << pm::kNoCancelNote << "\n";
     std::signal(SIGINT, on_sigint);
     job.progress = ProgressPrinter(job.method == pm::Method::Overwrite);
     auto input = pm::run_erase(job);

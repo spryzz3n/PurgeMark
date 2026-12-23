@@ -181,6 +181,17 @@ static void test_canaries(const fs::path& dir) {
     CHECK(!r.passed() && r.mismatches == 1 && r.first_mismatch == victim);
 }
 
+// The apps offer Cancel only where it works: firmware erases can't be stopped.
+static void test_can_cancel() {
+    CHECK(pm::can_cancel(pm::Method::Overwrite));
+    for (auto m : {pm::Method::NvmeSanitizeCrypto, pm::Method::NvmeSanitizeBlock, pm::Method::NvmeSanitizeOverwrite,
+                   pm::Method::NvmeFormatCrypto, pm::Method::NvmeFormatUserData, pm::Method::AtaSanitizeCrypto,
+                   pm::Method::AtaSanitizeBlock, pm::Method::AtaSanitizeOverwrite, pm::Method::AtaSecurityErase,
+                   pm::Method::AtaSecurityEraseEnhanced}) {
+        CHECK(!pm::can_cancel(m));
+    }
+}
+
 static void test_cancel(const fs::path& dir) {
     const auto img = make_image(dir, "cancel.img");
     auto t = open_target(img, pm::Target::Mode::Write);
@@ -318,6 +329,7 @@ int main() {
     test_unchanged_is_detected(dir);
     test_canaries(dir);
     test_cancel(dir);
+    test_can_cancel();
     test_run_erase_to_certificate(dir);
     test_save_or_set_aside(dir);
 

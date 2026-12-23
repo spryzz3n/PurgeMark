@@ -42,6 +42,12 @@ Support support(Method m);
 // SANITIZE overwrite on SSDs, NVMe Format SES=1), we claim Clear.
 Level nominal_level(Method m, bool ssd);
 
+// Only an overwrite can be stopped. A firmware erase runs inside the drive once it
+// has the command, and switching off in the middle can leave the drive unusable.
+inline bool can_cancel(Method m) { return m == Method::Overwrite; }
+inline constexpr const char* kNoCancelNote =
+    "This erase runs inside the drive and can't be stopped. Keep the machine on until it finishes.";
+
 // SSD if either the kernel or the drive says so. USB bridges often report SSDs as
 // rotational, and many drives leave IDENTIFY word 217 at 0 ("not reported"). Taking
 // an HDD for an SSD only lowers a claim to Clear; the other way round would overclaim.
