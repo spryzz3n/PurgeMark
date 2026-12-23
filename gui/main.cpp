@@ -266,6 +266,7 @@ private:
     GtkWidget* progress_state_ = nullptr;
     GtkWidget* progress_bar_ = nullptr;
     GtkWidget* progress_stats_ = nullptr;
+    GtkWidget* progress_warn_ = nullptr;
     GtkWidget* cancel_btn_ = nullptr;
     bool cancel_armed_ = false;
     guint tick_ = 0;
@@ -702,6 +703,11 @@ private:
         gtk_label_set_text(GTK_LABEL(progress_title_), (r->device.path + "  " + or_dash(r->device.model)).c_str());
         gtk_button_set_label(GTK_BUTTON(cancel_btn_), "Cancel");
         gtk_widget_set_sensitive(cancel_btn_, TRUE);
+        // A firmware erase can't be stopped, so don't offer to.
+        gtk_widget_set_visible(cancel_btn_, pm::can_cancel(job.method));
+        gtk_label_set_text(GTK_LABEL(progress_warn_), pm::can_cancel(job.method)
+                                                          ? "Do not remove the drive or turn off the machine."
+                                                          : pm::kNoCancelNote);
         gtk_stack_set_visible_child_name(GTK_STACK(stack_), "progress");
         tick_ = g_timeout_add(
             200,
@@ -764,7 +770,8 @@ private:
         progress_stats_ = label("", "muted");
         append(c, progress_stats_);
         append(page, c);
-        append(page, label("Do not remove the drive or turn off the machine.", "warn"));
+        progress_warn_ = label("", "warn", true);
+        append(page, progress_warn_);
         GtkWidget* grow = vbox(0);
         gtk_widget_set_vexpand(grow, TRUE);
         append(page, grow);

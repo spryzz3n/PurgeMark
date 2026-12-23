@@ -527,12 +527,14 @@ private:
                               })),
                        text(cancel_ ? "Cancelling..." : "") | color(Color::Yellow),
                        filler(),
-                       footer("Esc cancel (the drive will be left partially erased)"),
+                       pm::can_cancel(running_method_) ? footer("Esc cancel (the drive will be left partially erased)")
+                                                       : footer(pm::kNoCancelNote),
                    }) |
                    flex;
         });
         return CatchEvent(view, [this](Event e) {
-            if (e == Event::Escape) {
+            // A firmware erase can't be stopped; its footer says so.
+            if (e == Event::Escape && pm::can_cancel(running_method_)) {
                 cancel_ = true;
                 return true;
             }

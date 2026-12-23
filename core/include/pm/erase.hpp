@@ -21,7 +21,8 @@ struct EraseJob {
     std::uint32_t verify_samples = 1000;
     std::uint32_t sample_bytes = 64 << 10;
     // Progress callback; returning false cancels an overwrite. Firmware commands
-    // can't be interrupted once issued, so for them the return value is ignored.
+    // can't be interrupted once issued, so for them the return value is ignored
+    // (see can_cancel()).
     std::function<bool(std::uint64_t done, std::uint64_t total)> progress;
 };
 
