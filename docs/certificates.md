@@ -68,7 +68,7 @@ A signature ties the contents to a key. It says nothing about whether those cont
 
 The times (`issued_at`, `started_at`, `finished_at`) come from the clock of the machine that ran the erase. The live ISO has no network and doesn't sync time, so that's whatever the motherboard clock says, which can be wrong by years on an old machine with a flat battery or set to anything on purpose. Nothing outside the operator's machine confirms when a certificate was made, so it can be backdated.
 
-`device.hidden_area_check` is only there when its value is `"incomplete"`: the drive supports a Host Protected Area, and PurgeMark couldn't read its real size to rule one out. The erase covered everything the drive showed, but there may be sectors it didn't show.
+`device.hidden_area_check` is only there when its value is `"incomplete"`: the drive supports a Host Protected Area or a Device Configuration Overlay, and PurgeMark couldn't read its real size to rule one out. The erase covered everything the drive showed, but there may be sectors it didn't show.
 
 The drive's model, serial and firmware are what the drive reported, passed through any USB bridge on the way. PurgeMark reads them directly rather than trusting the operator to type them, but a drive or bridge that reports someone else's serial will end up in the certificate.
 

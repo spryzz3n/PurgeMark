@@ -117,10 +117,14 @@ std::optional<HiddenArea> hidden_area(const AtaIdentify& id) {
 }
 
 bool hidden_area_unchecked(const AtaIdentify& id) {
-    if (!id.hpa_supported && !id.amac_supported) return false;
+    const bool hpa_possible = id.hpa_supported || id.amac_supported;
+    if (!hpa_possible && !id.dco_supported) return false;
     if (hidden_area(id)) return false;  // already known to hide something
+    if (id.user_sectors == 0) return true;
+    // A DCO lowers the native max as well, so only the factory max rules one out.
+    if (id.dco_supported && !id.dco_max_lba) return true;
     const bool native_known = id.native_max && id.native_max->exact;
-    return id.user_sectors == 0 || (!native_known && !id.dco_max_lba);
+    return hpa_possible && !native_known && !id.dco_max_lba;
 }
 
 std::string describe(const HiddenArea& h) {

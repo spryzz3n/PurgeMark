@@ -66,12 +66,13 @@ struct HiddenArea {
 std::optional<HiddenArea> hidden_area(const AtaIdentify& id);
 std::string describe(const HiddenArea& h);
 
-// True when the drive can hide sectors behind an HPA but nothing it answered
-// rules that out. Either the exact native max or the factory (DCO) max settles
-// it, since an HPA can't reach past the factory size.
+// True when the drive can hide sectors behind an HPA or a DCO but nothing it
+// answered rules that out. For an HPA either the exact native max or the factory
+// (DCO) max settles it, since an HPA can't reach past the factory size. A DCO
+// lowers the native max too, so only the factory max rules out a DCO.
 bool hidden_area_unchecked(const AtaIdentify& id);
 inline constexpr const char* kHiddenAreaUncheckedNote =
-    "hidden-area check incomplete: the drive supports an HPA, but its real size couldn't be read";
+    "hidden-area check incomplete: the drive supports an HPA or DCO, but its real size couldn't be read";
 
 // Issues IDENTIFY DEVICE through SCSI/ATA Translation (ATA PASS-THROUGH(16)) on
 // /dev/sdX. Needs root. Fails on SAS drives and on USB bridges without SAT.
