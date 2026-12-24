@@ -538,6 +538,22 @@ int main() {
         amac.user_sectors = 1000;
         amac.amac_supported = true;
         CHECK(pm::hidden_area_unchecked(amac));
+
+        // A DCO is only ruled out by the factory max, even when the native max is known.
+        pm::AtaIdentify dco;
+        dco.user_sectors = 1953525168;
+        dco.dco_supported = true;
+        CHECK(pm::hidden_area_unchecked(dco));  // DCO but no HPA support, DCO IDENTIFY failed
+        dco.hpa_supported = true;
+        dco.native_max = pm::AtaIdentify::NativeMax{1953525167, true};
+        CHECK(pm::hidden_area_unchecked(dco));  // native max matches, but a DCO lowers that too
+        dco.dco_max_lba = 1953525167;
+        CHECK(!pm::hidden_area_unchecked(dco) && !pm::hidden_area(dco));
+        dco.dco_max_lba = 2000000000;
+        CHECK(!pm::hidden_area_unchecked(dco) && pm::hidden_area(dco));  // found, so blocked instead
+        dco.dco_max_lba.reset();
+        dco.user_sectors = 0;
+        CHECK(pm::hidden_area_unchecked(dco));
     }
 
     // Garbage sense data never parses into registers
