@@ -76,10 +76,7 @@ The drive's model, serial and firmware are what the drive reported, passed throu
 
 None of this is unusual for a tool that runs offline on the operator's own hardware, but it does decide what the certificate is good for. It's a tamper-evident record made by someone you already trust, not independent proof.
 
-Two things would close most of the gap, and neither is built yet:
-
-1. An [RFC 3161](https://www.rfc-editor.org/rfc/rfc3161) timestamp. After signing, send the signature's hash to a timestamping authority and store its signed reply in the certificate. That proves the certificate existed by a certain time, so it can't be backdated later. It needs network access at the end of the erase, or a step afterwards on another machine.
-2. A transparency log: an append-only public log that every certificate is submitted to, in the style of Certificate Transparency or Sigstore's Rekor. Anyone could then list every certificate issued for a drive serial or by an operator key, so a failed run can't be hidden and a drive can't be quietly erased again for a nicer certificate.
+PurgeMark works completely offline by design, so it doesn't use the online services that could close some of this gap, such as an RFC 3161 timestamping authority (which proves a certificate existed by a certain time) or a public transparency log (which makes every certificate issued for a drive visible). What keeps certificates honest is outside the tool: keep the operator key safe, set the station's clock before a run, and hand each certificate over as soon as it's made, to the drive's owner or wherever records are kept, so it can't be quietly swapped later.
 
 ## Checking one
 
@@ -87,6 +84,6 @@ Two things would close most of the gap, and neither is built yet:
 pmark verify-cert purgemark-....json --trusted-key operator.pub
 ```
 
-The exit status is 0 only if the signature is valid, the signer matches the trusted key (when one is given), and the certificate reports success.
+The exit status is 0 only if the signature is valid, the signer matches the trusted key, and the certificate reports success. Without `--trusted-key` it's 1, because a valid signature on its own only shows that the file hasn't changed, and a self-attested certificate can be made by anyone. To accept any signer anyway, for example to read a self-attested certificate, pass `--allow-untrusted` instead.
 
 Or use the browser verifier at [purgemark.skysec.org/verify](https://purgemark.skysec.org/verify/), which does the same with Web Crypto without uploading the file. It's also in the repo as `verifier/index.html` and works opened straight from disk with no network access.

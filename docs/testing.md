@@ -10,7 +10,7 @@
 - **erase**: overwrite, both verification modes and cancellation, run against image files.
 - **android**: the station's checks on phone records. Most cases build their certificate chains in code, including forged ones. Four chains from real keystores, taken from Google's attestation samples, check that genuine chains get through path validation and are matched against Google's published roots. They're in `tests/data/android`.
 
-`ctest` also runs `tests/cli_invalid_text.sh`, which runs `pmark erase` on image files with operator, organization and file names that aren't valid UTF-8.
+`ctest` also runs `tests/cli_invalid_text.sh`, which runs `pmark erase` on image files with operator, organization and file names that aren't valid UTF-8. It also runs `tests/cli_verify_cert.sh`, which checks the exit status of `pmark verify-cert` with and without a trusted key.
 
 `node verifier/test.js` checks that a certificate signed by the C++ tool verifies in the JavaScript verifier.
 
