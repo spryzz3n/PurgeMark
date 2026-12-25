@@ -36,7 +36,7 @@ mv "$W/disk.img" "$W/$NAME"
 expect $? 0 "an image name with invalid UTF-8 can be erased"
 expect "$(certs)" 2 "and gets a certificate"
 for c in "$W"/certs/*.json; do
-    "$PMARK" verify-cert "$c" >/dev/null
+    "$PMARK" verify-cert "$c" --allow-untrusted >/dev/null
     expect $? 0 "certificate verifies"
 done
 grep -q -F 'image:disk\\xFF.img' "$W"/certs/*.json

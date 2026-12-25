@@ -32,15 +32,19 @@ int cmd_keygen(const std::vector<std::string_view>& argv) {
 }
 
 int cmd_verify_cert(const std::vector<std::string_view>& argv) {
-    const auto parsed = parse_args(argv, {"trusted-key"}, {});
-    if (!parsed || parsed->positional.size() != 1) {
+    const auto parsed = parse_args(argv, {"trusted-key"}, {"allow-untrusted"});
+    const bool both = parsed && parsed->options.count("trusted-key") && parsed->has("allow-untrusted");
+    if (!parsed || parsed->positional.size() != 1 || both) {
         if (!parsed) std::cerr << "pmark: " << parsed.error() << "\n";
-        std::cerr << "usage: pmark verify-cert CERT.json [--trusted-key PUBLIC.pem]\n"
-                     "exit status 0 only if the signature is valid, the signer is trusted\n"
-                     "(when --trusted-key is given), and the certificate reports success.\n";
+        if (both) std::cerr << "pmark: --trusted-key and --allow-untrusted can't be used together\n";
+        std::cerr << "usage: pmark verify-cert CERT.json (--trusted-key PUBLIC.pem | --allow-untrusted)\n"
+                     "exit status 0 only if the signature is valid, the signer matches the trusted key,\n"
+                     "and the certificate reports success. --allow-untrusted accepts any signer, which\n"
+                     "proves nothing about who made the certificate.\n";
         return 2;
     }
     const Args& args = parsed.value();
+    const bool allow_untrusted = args.has("allow-untrusted");
 
     std::optional<std::vector<std::uint8_t>> trusted;
     if (args.options.count("trusted-key")) {
@@ -72,7 +76,8 @@ int cmd_verify_cert(const std::vector<std::string_view>& argv) {
     }
     std::cout << "signature : valid\n";
     std::cout << "signer    : key " << check.key_id << " (" << check.attestation << ")\n";
-    if (!trusted) std::cout << "trust     : not checked; pass --trusted-key to confirm who signed it\n";
+    if (!trusted && allow_untrusted) std::cout << "trust     : not checked (--allow-untrusted); anyone could have signed it\n";
+    else if (!trusted) std::cout << "trust     : NOT CHECKED, pass --trusted-key to confirm who signed it, or --allow-untrusted\n";
     else if (check.trusted) std::cout << "trust     : signer matches the trusted key\n";
     else std::cout << "trust     : NOT TRUSTED, signer differs from the trusted key\n";
 
@@ -99,7 +104,9 @@ int cmd_verify_cert(const std::vector<std::string_view>& argv) {
               << "verified  : " << (ver.value("passed", false) ? "yes" : "no") << ", " << checked << "\n"
               << "issued at : " << cert.value("issued_at", "") << "\n";
 
-    const bool ok = (!trusted || check.trusted) && cert.value("result", "") == "sanitized";
+    // Without a trusted key, a valid signature only proves the file is intact, so it isn't a pass.
+    const bool signer_ok = trusted ? check.trusted : allow_untrusted;
+    const bool ok = signer_ok && cert.value("result", "") == "sanitized";
     return ok ? 0 : 1;
 }
 
