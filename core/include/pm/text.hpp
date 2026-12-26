@@ -25,4 +25,10 @@ bool is_valid_utf8(std::string_view s);
 // unlike U+FFFD this keeps the value and can be typed to confirm a serial.
 std::string escape_invalid_utf8(std::string_view s);
 
+// Like escape_invalid_utf8(), and also escapes characters that change how text is
+// laid out rather than adding to it: control characters (as \xNN) and C1 controls
+// and bidirectional overrides (as \uNNNN). For text from drives and certificates,
+// which must not be able to start a new line, move the cursor or reorder a screen.
+std::string escape_control(std::string_view s);
+
 }  // namespace pm

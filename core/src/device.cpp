@@ -50,8 +50,8 @@ std::string read_attr(const fs::path& p) {
 }
 
 // Drives can put any bytes in their identity strings, and those end up on screen
-// and in the certificate, so they have to be valid UTF-8.
-std::string read_identity(const fs::path& p) { return escape_invalid_utf8(read_attr(p)); }
+// and in the certificate, so they have to be valid UTF-8 without control characters.
+std::string read_identity(const fs::path& p) { return escape_control(read_attr(p)); }
 
 bool read_flag(const fs::path& p) { return read_attr(p) == "1"; }
 

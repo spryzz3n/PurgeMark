@@ -100,6 +100,22 @@ static void test_utf8_escape() {
     CHECK(escapes("\xFF\u20ac", "\\xFF\u20ac"));                 // good text after a bad byte survives
 }
 
+// Text from drives and certificates mustn't be able to change the layout of a screen.
+static void test_control_escape() {
+    for (const std::string plain : {"", "Samsung SSD 980", "\u0930\u0935\u093f \u20ac\U0001F600", "back\\slash"}) {
+        CHECK(pm::escape_control(plain) == plain);
+    }
+    CHECK(pm::escape_control("a\nb") == "a\\x0Ab");
+    CHECK(pm::escape_control("\r\t\x1b[2K") == "\\x0D\\x09\\x1B[2K");
+    CHECK(pm::escape_control(std::string("a\0b", 3)) == "a\\x00b");
+    CHECK(pm::escape_control("del\x7f") == "del\\x7F");
+    CHECK(pm::escape_control("\u0085next") == "\\u0085next");      // C1 next line
+    CHECK(pm::escape_control("\u202Egnp.exe") == "\\u202Egnp.exe");  // right-to-left override
+    CHECK(pm::escape_control("\u2066x\u2069") == "\\u2066x\\u2069");
+    CHECK(pm::escape_control("bad\xFF") == "bad\\xFF");              // invalid UTF-8 as before
+    CHECK(pm::is_valid_utf8(pm::escape_control("\xC3\x28\x1b\u202E")));
+}
+
 // By the time a certificate is signed the drive is already erased, so no text may stop it.
 static void test_invalid_text_still_signs() {
     const std::string bad = "bad\xFF";
@@ -217,6 +233,7 @@ int main() {
     test_base64();
     test_certificate();
     test_utf8_escape();
+    test_control_escape();
     test_invalid_text_still_signs();
     test_hidden_area_field();
     test_key_files();

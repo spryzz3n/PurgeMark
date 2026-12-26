@@ -88,8 +88,12 @@ if(PM_BUILD_TESTS)
   endforeach()
   add_test(NAME cli_invalid_text
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_invalid_text.sh $<TARGET_FILE:pmark>)
+  # Signs certificates with odd contents, to check that verify-cert copes with them.
+  add_executable(sign_test_cert tests/sign_test_cert.cpp)
+  target_link_libraries(sign_test_cert PRIVATE pmcore pm_warnings)
   add_test(NAME cli_verify_cert
-           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_verify_cert.sh $<TARGET_FILE:pmark>)
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_verify_cert.sh $<TARGET_FILE:pmark>
+                   $<TARGET_FILE:sign_test_cert>)
   # Builds certificate chains to test the record checks against.
   target_link_libraries(test_android PRIVATE OpenSSL::Crypto)
   target_compile_definitions(test_android PRIVATE PM_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
