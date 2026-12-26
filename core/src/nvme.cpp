@@ -32,7 +32,7 @@ std::uint32_t le32(std::span<const std::uint8_t> raw, std::size_t off) {
 std::string nvme_string(std::span<const std::uint8_t, 4096> raw, std::size_t off, std::size_t len) {
     std::string s(reinterpret_cast<const char*>(raw.data() + off), len);
     s.erase(std::find_if(s.rbegin(), s.rend(), [](char c) { return c != ' ' && c != '\0'; }).base(), s.end());
-    return escape_invalid_utf8(s);
+    return escape_control(s);
 }
 
 std::string status_message(const char* what, int rc) {
