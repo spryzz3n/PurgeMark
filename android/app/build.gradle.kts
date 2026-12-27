@@ -22,8 +22,8 @@ android {
         // Stays at 33: from 34 on, wipeData() from a device admin only removes the calling user,
         // and wipeDevice() needs a permission normal apps can't hold.
         targetSdk = 33
-        versionCode = 2
-        versionName = "0.4.1"
+        versionCode = 3
+        versionName = "0.4.2"
     }
 
     signingConfigs {

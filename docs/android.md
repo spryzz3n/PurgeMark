@@ -10,7 +10,7 @@ An app can't reach the raw flash, so overwriting isn't an option. Phones from An
 
 ## Installing
 
-Download `purgemark-android-0.4.1.apk` from the [0.4.1 release](https://github.com/spryzz3n/PurgeMark/releases/tag/v0.4.1), copy it to the phone and open it in the file manager. Android asks you to allow installs from that app first. On Xiaomi phones `adb install` is blocked unless you sign in to a Mi account, so the file manager is the easier route there.
+Download `purgemark-android-0.4.2.apk` from the [0.4.2 release](https://github.com/spryzz3n/PurgeMark/releases/tag/v0.4.2), copy it to the phone and open it in the file manager. Android asks you to allow installs from that app first. On Xiaomi phones `adb install` is blocked unless you sign in to a Mi account, so the file manager is the easier route there.
 
 Every release is signed with the same key. To check a download, run `apksigner verify --print-certs` on it; the certificate's SHA-256 should be:
 
