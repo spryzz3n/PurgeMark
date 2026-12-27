@@ -18,6 +18,7 @@ Releases are on the [releases page](https://github.com/spryzz3n/PurgeMark/releas
 - `pmark erase --samples` only takes a whole number from 1 to 1,000,000 ([#29](https://github.com/spryzz3n/PurgeMark/issues/29)). Before this, `0` read just the first and last region and still passed, `12abc` was read as 12, values past 2^32 wrapped around, and `-1` ran out of memory after the overwrite, so a wiped drive got a certificate saying the erase failed. With `--full-verify`, the read-back speed and time left are now measured from when the read-back starts.
 - The terminal UI ignored every key on the progress and result screens: Esc didn't cancel an overwrite, and Enter and `q` didn't leave the result.
 - `iso/build.sh` no longer builds the unit tests: it passed the old `ZT_BUILD_TESTS` option name, which CMake ignored ([#32](https://github.com/spryzz3n/PurgeMark/issues/32)). The `.sha256` file next to the ISO now holds just the file name, so `sha256sum -c` works after both are downloaded, instead of failing on the build machine's path.
+- CI also runs the tests with AddressSanitizer and UndefinedBehaviorSanitizer, and fuzzes every parser that reads outside input (certificates, phone records and their attestation certificates, drive identify data, and the text and base64 helpers). See [testing.md](docs/testing.md#sanitizers-and-fuzzing). The sanitizers found a test that read from a freed list, which is fixed.
 
 ## 0.4.1 (2026-12-16)
 

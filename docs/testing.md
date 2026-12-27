@@ -14,6 +14,30 @@
 
 `node verifier/test.js` checks that a certificate signed by the C++ tool verifies in the JavaScript verifier.
 
+## Sanitizers and fuzzing
+
+CI builds the tests a second time with AddressSanitizer and UndefinedBehaviorSanitizer and runs them again. Locally:
+
+```sh
+cmake -S . -B build-san -DCMAKE_CXX_COMPILER=clang++ -DPM_SANITIZE=ON
+cmake --build build-san && ctest --test-dir build-san
+```
+
+It also runs a libFuzzer target for a minute on each parser that reads outside input:
+
+- **certificate**: `parse_strict` and `verify_certificate` on any bytes, seeded with a real certificate.
+- **android_record**: a phone record as `pmark android verify` reads it.
+- **attestation_der**: one DER certificate as the leaf of an otherwise fixed record. This reaches the X.509 parsing and the hand-written reader for the attestation extension, seeded with the certificates in `tests/data/android`.
+- **identify**: ATA and NVMe identify data, ATA sense data and the NVMe sanitize log.
+- **text**: the UTF-8 and control-character escaping, base64, the QR challenge and method names. It also checks that escaped text is always valid UTF-8 without control characters, and that base64 decodes back to the same bytes.
+
+```sh
+cmake -S . -B build-fuzz -DCMAKE_CXX_COMPILER=clang++ -DPM_BUILD_FUZZERS=ON
+cmake --build build-fuzz && fuzz/run.sh build-fuzz 60
+```
+
+A crash leaves the input that caused it in `build-fuzz` as `crash-*`. Running the fuzzer on that one file, `build-fuzz/fuzz_certificate crash-...`, reproduces it.
+
 ## On real block devices
 
 `tests/integration/erase_test_disks.sh` is destructive and finds its disks by serial number, so it can't hit the wrong one. It plants secret strings across each disk and erases with the default method. It then checks the whole disk for leftovers, streaming it, since a fully zeroed disk has no newlines and naive `grep` runs out of memory. It also checks that a mounted disk and a wrong confirmation are both refused, and that the certificates verify.

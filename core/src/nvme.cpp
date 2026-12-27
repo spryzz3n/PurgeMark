@@ -79,7 +79,7 @@ Result<NvmeIdentify> parse_nvme_identify_ctrl(std::span<const std::uint8_t, 4096
     id.firmware = nvme_string(raw, 64, 8);
     if (id.serial.empty() && id.model.empty()) return Result<NvmeIdentify>::fail("empty Identify Controller data");
 
-    const std::uint32_t oacs = raw[256] | (raw[257] << 8);
+    const std::uint32_t oacs = raw[256] | (static_cast<std::uint32_t>(raw[257]) << 8);
     id.format_supported = (oacs >> 1) & 1U;
 
     const std::uint32_t sanicap = le32(raw, 328);
