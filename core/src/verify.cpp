@@ -33,9 +33,14 @@ SamplePlan plan_samples(std::uint64_t target_size, std::uint32_t alignment, std:
     plan.offsets = {0, last};
     // Random samples sit on a grid of whole sample-sized slots, so they never
     // partially overlap (which would waste coverage and double-count findings).
-    std::mt19937_64 rng(seed);
-    std::uniform_int_distribution<std::uint64_t> dist(0, last / plan.sample_bytes);
-    for (std::uint32_t i = 0; i < count; ++i) plan.offsets.push_back(dist(rng) * plan.sample_bytes);
+    const std::uint64_t slots = last / plan.sample_bytes + 1;
+    if (count >= slots) {
+        for (std::uint64_t k = 0; k < slots; ++k) plan.offsets.push_back(k * plan.sample_bytes);
+    } else {
+        std::mt19937_64 rng(seed);
+        std::uniform_int_distribution<std::uint64_t> dist(0, slots - 1);
+        for (std::uint32_t i = 0; i < count; ++i) plan.offsets.push_back(dist(rng) * plan.sample_bytes);
+    }
 
     std::sort(plan.offsets.begin(), plan.offsets.end());
     plan.offsets.erase(std::unique(plan.offsets.begin(), plan.offsets.end()), plan.offsets.end());

@@ -53,6 +53,12 @@ static void test_sample_plan() {
     const auto tiny = pm::plan_samples(1024, 512, 64 << 10, 10, 1);
     CHECK(tiny.sample_bytes == 1024 && tiny.offsets.size() == 1);
     CHECK(pm::plan_samples(100, 512, 4096, 10, 1).offsets.empty());
+
+    // Asking for more samples than fit reads every slot once, without planning the rest.
+    const auto all = pm::plan_samples(1 << 20, 512, 64 << 10, 4'000'000'000u, 5);
+    CHECK(all.offsets.size() == 16);
+    for (std::size_t i = 0; i < all.offsets.size(); ++i) CHECK(all.offsets[i] == i * (64u << 10));
+    CHECK(pm::plan_samples(1 << 20, 512, 64 << 10, 16, 5).offsets.size() == 16);
 }
 
 static void test_coverage_text() {

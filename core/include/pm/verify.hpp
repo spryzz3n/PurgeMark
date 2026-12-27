@@ -21,8 +21,14 @@ struct SamplePlan {
     std::uint64_t seed = 0;
 };
 
+// Never plans more samples than there are sample-sized slots on the target: asking
+// for at least that many reads every slot.
 SamplePlan plan_samples(std::uint64_t target_size, std::uint32_t alignment, std::uint32_t sample_bytes,
                         std::uint32_t count, std::uint64_t seed);
+
+// Upper limit for a requested sample count. At 64 KiB each that's 64 GB of reading;
+// past that, a full read-back is the better tool.
+inline constexpr std::uint32_t kMaxVerifySamples = 1'000'000;
 
 struct VerifyReport {
     std::string mode;  // "pattern" or "changed"

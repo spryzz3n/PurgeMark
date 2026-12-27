@@ -3,7 +3,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -11,6 +13,7 @@
 #include <fstream>
 #include <iostream>
 #include <optional>
+#include <string>
 
 #include "common.hpp"
 #include "pm/certificate.hpp"
@@ -37,7 +40,7 @@ constexpr const char* kEraseUsage =
     "  --allow-usb-sanitize   allow ATA SANITIZE on a drive behind a USB bridge; only\n"
     "                         with an explicit --method, never picked by auto\n"
     "  --pattern random|zero  overwrite pattern (default random)\n"
-    "  --samples N            verification samples (default 1000)\n"
+    "  --samples N            verification samples, 1 to 1000000 (default 1000)\n"
     "  --full-verify          overwrite only: read back the whole disk instead of\n"
     "                         samples; takes about as long as the overwrite\n"
     "  --operator NAME        recorded in the certificate\n"
@@ -59,6 +62,16 @@ extern "C" void on_sigint(int) {
     }
 }
 
+// Digits only, so "12abc", "-1" and "1e3" are refused rather than half-read.
+std::optional<std::uint32_t> parse_samples(const std::string& s) {
+    if (s.empty() || s.size() > 7 || !std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isdigit(c); })) {
+        return std::nullopt;
+    }
+    const auto n = std::stoul(s);
+    if (n == 0 || n > pm::kMaxVerifySamples) return std::nullopt;
+    return static_cast<std::uint32_t>(n);
+}
+
 class ProgressPrinter {
 public:
     // Firmware erases report a fraction done, not bytes, so they have no speed to show.
@@ -66,13 +79,21 @@ public:
 
     bool operator()(std::uint64_t done, std::uint64_t total) {
         const auto now = Clock::now();
+        // The overwrite and a full read-back each get their own copy of this printer,
+        // so time from the first update, not from when it was made. Restart too if
+        // progress goes back to zero.
+        if (!started_ || done < last_done_) {
+            start_ = now;
+            started_ = true;
+        }
+        last_done_ = done;
         if (now - last_ >= std::chrono::milliseconds(500) || done == total) {
             last_ = now;
             const double secs = std::chrono::duration<double>(now - start_).count();
             const double rate = secs > 0 ? static_cast<double>(done) / secs : 0;
             const long eta = rate > 0 ? static_cast<long>(static_cast<double>(total - done) / rate) : 0;
             const double percent = 100.0 * static_cast<double>(done) / static_cast<double>(total);
-            if (counts_bytes_) {
+            if (counts_bytes_ && rate > 0) {  // no speed yet on a phase's first update
                 std::fprintf(stderr, "\r  %5.1f%%  %s/s  ETA %ldm%02lds   ", percent,
                              human_size(static_cast<std::uint64_t>(rate)).c_str(), eta / 60, eta % 60);
             } else {
@@ -85,8 +106,10 @@ public:
 
 private:
     using Clock = std::chrono::steady_clock;
-    Clock::time_point start_ = Clock::now();
+    Clock::time_point start_{};
     Clock::time_point last_{};
+    std::uint64_t last_done_ = 0;
+    bool started_ = false;
     bool counts_bytes_;
 };
 
@@ -141,10 +164,10 @@ int cmd_erase(const std::vector<std::string_view>& argv) {
         std::cerr << "pmark: --pattern must be random or zero\n";
         return 2;
     }
-    try {
-        job.verify_samples = static_cast<std::uint32_t>(std::stoul(args.get("samples", "1000")));
-    } catch (const std::exception&) {
-        std::cerr << "pmark: --samples must be a number\n";
+    if (const auto samples = parse_samples(args.get("samples", "1000"))) {
+        job.verify_samples = *samples;
+    } else {
+        std::cerr << "pmark: --samples must be a whole number from 1 to " << pm::kMaxVerifySamples << "\n";
         return 2;
     }
 
