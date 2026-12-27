@@ -186,7 +186,8 @@ int main() {
         pm::Device sata;
         sata.rotational = false;
         CHECK(pm::is_ssd(sata, unreported));
-        const auto* se = find(pm::rank_methods(sata, std::nullopt, unreported), pm::Method::AtaSecurityErase);
+        const auto ranked = pm::rank_methods(sata, std::nullopt, unreported);
+        const auto* se = find(ranked, pm::Method::AtaSecurityErase);
         CHECK(se && se->level == pm::Level::Clear);
         sata.rotational = true;
         CHECK(!pm::is_ssd(sata, unreported));

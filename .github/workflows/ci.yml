@@ -32,6 +32,58 @@ jobs:
       - name: Verifier cross-implementation test
         run: node verifier/test.js
 
+  sanitizers:
+    # The unit and CLI tests again, built with AddressSanitizer and
+    # UndefinedBehaviorSanitizer. Any report fails the job.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang-18 llvm-18 libssl-dev nlohmann-json3-dev
+      - name: Build
+        run: |
+          cmake -S . -B build-san -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                -DCMAKE_CXX_COMPILER=clang++-18 -DPM_SANITIZE=ON
+          cmake --build build-san
+      - name: Unit tests
+        env:
+          ASAN_SYMBOLIZER_PATH: /usr/bin/llvm-symbolizer-18
+          UBSAN_OPTIONS: print_stacktrace=1
+        run: ctest --test-dir build-san --output-on-failure
+
+  fuzz:
+    # Every parser that reads outside input, fuzzed for a minute each. A crash
+    # leaves the input that caused it in the uploaded artifact.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang-18 libclang-rt-18-dev llvm-18 libssl-dev nlohmann-json3-dev
+      - name: Build
+        run: |
+          cmake -S . -B build-fuzz -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                -DCMAKE_CXX_COMPILER=clang++-18 -DPM_BUILD_FUZZERS=ON -DPM_BUILD_TESTS=OFF -DPM_BUILD_TUI=OFF
+          cmake --build build-fuzz
+      - name: Fuzz
+        env:
+          ASAN_SYMBOLIZER_PATH: /usr/bin/llvm-symbolizer-18
+        run: sh fuzz/run.sh build-fuzz 60
+      - name: Keep crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crashes
+          path: |
+            build-fuzz/crash-*
+            build-fuzz/leak-*
+            build-fuzz/timeout-*
+            build-fuzz/oom-*
+          if-no-files-found: ignore
+
   android:
     runs-on: ubuntu-24.04
     defaults:

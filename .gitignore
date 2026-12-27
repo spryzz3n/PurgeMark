@@ -16,6 +16,8 @@ release.properties
 !tests/data/android/*.pem
 
 build-iso/
+build-san/
+build-fuzz/
 
 # Android
 *.apk
