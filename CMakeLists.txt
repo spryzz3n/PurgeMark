@@ -91,6 +91,8 @@ if(PM_BUILD_TESTS)
   # Signs certificates with odd contents, to check that verify-cert copes with them.
   add_executable(sign_test_cert tests/sign_test_cert.cpp)
   target_link_libraries(sign_test_cert PRIVATE pmcore pm_warnings)
+  add_test(NAME cli_samples
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_samples.sh $<TARGET_FILE:pmark>)
   add_test(NAME cli_verify_cert
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_verify_cert.sh $<TARGET_FILE:pmark>
                    $<TARGET_FILE:sign_test_cert>)
