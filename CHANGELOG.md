@@ -2,7 +2,7 @@
 
 Releases are on the [releases page](https://github.com/spryzz3n/PurgeMark/releases). Versions before 1.0 are previews and the certificate format may still change.
 
-## Unreleased
+## 0.4.2 (2026-12-27)
 
 - In the terminal UI, Ctrl+C during an erase closed the screen and left a blank terminal until the erase ended, possibly hours later, with no result shown ([#35](https://github.com/spryzz3n/PurgeMark/issues/35)). An overwrite kept going, and a second Ctrl+C killed the program and lost the certificate. Now Ctrl+C stops an overwrite as Esc does; for a firmware erase it says the erase can't be stopped and waits. Either way the result and the certificate's path are printed, and a second Ctrl+C is ignored.
 - Android: turning the phone no longer sends the app back to the first step and drops the record ([#31](https://github.com/spryzz3n/PurgeMark/issues/31)). A save the storage app didn't open is now reported as failed instead of counted as saved, and saving over an existing file no longer leaves the end of the old one behind. On Android 10 and 11 a StrongBox key was recorded as `tee`, so `pmark android verify` failed on exactly the phones with the strongest key storage; it's now recorded as `strongbox`.

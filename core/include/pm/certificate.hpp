@@ -15,7 +15,7 @@
 namespace pm {
 
 inline constexpr const char* kCertificateSchema = "purgemark.certificate/v1";
-inline constexpr const char* kToolVersion = "0.4.1";
+inline constexpr const char* kToolVersion = "0.4.2";
 
 struct SanitizationRecord {
     Method method = Method::Overwrite;
