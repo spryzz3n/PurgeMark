@@ -20,7 +20,7 @@ if ! grep -q 'VERSION_CODENAME=trixie' /etc/os-release; then
     echo "warning: not a Debian trixie host; binaries may not match the image's libraries" >&2
 fi
 
-cmake -S "$ROOT" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DZT_BUILD_TESTS=OFF
+cmake -S "$ROOT" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DPM_BUILD_TESTS=OFF
 cmake --build "$BUILD"
 
 BIN="$HERE/config/includes.chroot/usr/local/bin"
@@ -44,5 +44,7 @@ lb build
 
 ISO=$(ls -t "$HERE"/*.iso 2>/dev/null | head -n1)
 [ -n "$ISO" ] || { echo "no ISO produced; see iso/build.log" >&2; exit 1; }
-sha256sum "$ISO" | tee "$ISO.sha256"
+# Only the file name goes in the checksum file, so `sha256sum -c` works wherever
+# the two files are copied together.
+(cd "$(dirname "$ISO")" && sha256sum "$(basename "$ISO")") | tee "$ISO.sha256"
 echo "built: $ISO"
