@@ -44,7 +44,7 @@ class KeystoreAttestation private constructor(
             for ((strongBox, deviceProps) in attempts) {
                 try {
                     generate(challenge, alias, strongBox, deviceProps)
-                    return load(alias)
+                    return load(alias, strongBox)
                 } catch (e: StrongBoxUnavailableException) {
                     lastError = e
                 } catch (e: ProviderException) {
@@ -74,15 +74,15 @@ class KeystoreAttestation private constructor(
             }
         }
 
-        private fun load(alias: String): KeystoreAttestation {
+        private fun load(alias: String, strongBox: Boolean): KeystoreAttestation {
             val ks = KeyStore.getInstance(KEYSTORE).apply { load(null) }
             val key = ks.getKey(alias, null) as PrivateKey
             val chain = ks.getCertificateChain(alias)?.map { it.encoded }
                 ?: throw IllegalStateException("keystore returned no attestation chain")
-            return KeystoreAttestation(key, chain, securityLevel(key))
+            return KeystoreAttestation(key, chain, securityLevel(key, strongBox))
         }
 
-        private fun securityLevel(key: PrivateKey): Record.SecurityLevel {
+        private fun securityLevel(key: PrivateKey, strongBox: Boolean): Record.SecurityLevel {
             val info = KeyFactory.getInstance(key.algorithm, KEYSTORE).getKeySpec(key, KeyInfo::class.java)
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 when (info.securityLevel) {
@@ -91,8 +91,14 @@ class KeystoreAttestation private constructor(
                     else -> Record.SecurityLevel.SOFTWARE
                 }
             } else {
+                // Android 10 and 11 can only say "secure hardware". A StrongBox request
+                // either gives a StrongBox key or throws, so if it got here, it's StrongBox.
                 @Suppress("DEPRECATION")
-                if (info.isInsideSecureHardware) Record.SecurityLevel.TEE else Record.SecurityLevel.SOFTWARE
+                when {
+                    !info.isInsideSecureHardware -> Record.SecurityLevel.SOFTWARE
+                    strongBox -> Record.SecurityLevel.STRONGBOX
+                    else -> Record.SecurityLevel.TEE
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ Releases are on the [releases page](https://github.com/spryzz3n/PurgeMark/releas
 
 ## Unreleased
 
+- Android: turning the phone no longer sends the app back to the first step and drops the record ([#31](https://github.com/spryzz3n/PurgeMark/issues/31)). A save the storage app didn't open is now reported as failed instead of counted as saved, and saving over an existing file no longer leaves the end of the old one behind. On Android 10 and 11 a StrongBox key was recorded as `tee`, so `pmark android verify` failed on exactly the phones with the strongest key storage; it's now recorded as `strongbox`.
 - The graphical app, terminal UI and CLI refuse to erase if the drive was swapped after it was scanned ([#9](https://github.com/spryzz3n/PurgeMark/issues/9)). Before this, a new drive that took over the old one's name could be erased.
 - A certificate that can't be saved, because the `PM-CERTS` stick is full or was pulled out, is no longer lost ([#11](https://github.com/spryzz3n/PurgeMark/issues/11)). The apps keep it in RAM, show the erase as done with the certificate not saved, and offer to try again. The kiosk moves kept certificates to the stick when it next starts, and picks up a stick that was unplugged and plugged back in. A failed save no longer leaves a cut-off file.
 - Before you confirm an NVMe erase that covers every namespace on the drive, the apps and the CLI now say so ([#13](https://github.com/spryzz3n/PurgeMark/issues/13)). The drive details and `pmark probe` also say it for Sanitize overwrite and Format user data erase, where it was missing.
