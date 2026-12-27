@@ -1,11 +1,15 @@
 package com.purgemark.mobile
 
+import android.app.Application
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.purgemark.mobile.core.Challenge
@@ -49,57 +54,53 @@ import com.purgemark.mobile.platform.DeviceState
 import com.purgemark.mobile.platform.KeystoreAttestation
 import com.purgemark.mobile.platform.Wipe
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 class MainActivity : ComponentActivity() {
+    private val flow: FlowModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                Surface(Modifier.fillMaxSize()) { PurgeMarkFlow(this) }
+                Surface(Modifier.fillMaxSize()) { PurgeMarkFlow(this, flow) }
             }
         }
     }
 
-    /** Creates the attested key and the signed record; also keeps a copy for `adb pull`. */
-    fun createRecord(challenge: Challenge): Pair<Json.Obj, File> {
-        val createdAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString()
-        val key = KeystoreAttestation.create(challenge, alias = "purgemark-${System.currentTimeMillis()}")
-        val record = Record.build(challenge, DeviceState.identity(), DeviceState.posture(this), createdAt, key)
-        val id = (record["record_id"] as Json.Str).value
-        val dir = File(getExternalFilesDir(null), "records").apply { mkdirs() }
-        val file = File(dir, "purgemark-record-$id.json")
-        file.writeText(record.canonical() + "\n")
-        return record to file
-    }
-
     fun saveTo(uri: Uri, record: Json.Obj) {
-        contentResolver.openOutputStream(uri)?.use { it.write((record.canonical() + "\n").toByteArray()) }
+        // "wt" truncates: plain "w" can leave the end of a longer old file in place.
+        val out = contentResolver.openOutputStream(uri, "wt")
+            ?: throw IOException("the storage app did not open the file for writing")
+        out.use { it.write((record.canonical() + "\n").toByteArray()) }
     }
 }
 
-private enum class Step { POSTURE, PAIR, PROOF, WIPE }
+internal enum class Step { POSTURE, PAIR, PROOF, WIPE }
 
-@Composable
-private fun PurgeMarkFlow(activity: MainActivity) {
-    var step by remember { mutableStateOf(Step.POSTURE) }
-    var record by remember { mutableStateOf<Json.Obj?>(null) }
-    var recordFile by remember { mutableStateOf<File?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var savedElsewhere by remember { mutableStateOf(false) }
+/**
+ * The flow's state lives here rather than in the composition, so turning the phone
+ * (or any other configuration change) doesn't drop the record or the step.
+ */
+class FlowModel(app: Application) : AndroidViewModel(app) {
+    internal var step by mutableStateOf(Step.POSTURE)
+    var record by mutableStateOf<Json.Obj?>(null)
+    var recordFile by mutableStateOf<File?>(null)
+    var busy by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    var savedElsewhere by mutableStateOf(false)
 
-    val posture = remember { DeviceState.posture(activity) }
-    val identity = remember { DeviceState.identity() }
+    private val main = Handler(Looper.getMainLooper())
 
     fun startProof(challenge: Challenge) {
         busy = true
         error = null
         // Key generation in StrongBox can take seconds: keep it off the UI thread.
         Thread {
-            val result = runCatching { activity.createRecord(challenge) }
-            activity.runOnUiThread {
+            val result = runCatching { createRecord(challenge) }
+            main.post {
                 busy = false
                 result.onSuccess { (r, f) ->
                     record = r
@@ -110,11 +111,37 @@ private fun PurgeMarkFlow(activity: MainActivity) {
         }.start()
     }
 
+    /** Creates the attested key and the signed record; also keeps a copy for `adb pull`. */
+    private fun createRecord(challenge: Challenge): Pair<Json.Obj, File> {
+        val app = getApplication<Application>()
+        val createdAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString()
+        val key = KeystoreAttestation.create(challenge, alias = "purgemark-${System.currentTimeMillis()}")
+        val record = Record.build(challenge, DeviceState.identity(), DeviceState.posture(app), createdAt, key)
+        val id = (record["record_id"] as Json.Str).value
+        val dir = File(app.getExternalFilesDir(null), "records").apply { mkdirs() }
+        val file = File(dir, "purgemark-record-$id.json")
+        file.writeText(record.canonical() + "\n")
+        return record to file
+    }
+}
+
+@Composable
+private fun PurgeMarkFlow(activity: MainActivity, flow: FlowModel) {
+    var step by flow::step
+    val record by flow::record
+    val recordFile by flow::recordFile
+    val busy by flow::busy
+    var error by flow::error
+    var savedElsewhere by flow::savedElsewhere
+
+    val posture = remember { DeviceState.posture(activity) }
+    val identity = remember { DeviceState.identity() }
+
     val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
         val text = result.contents ?: return@rememberLauncherForActivityResult
         val challenge = Challenge.fromQr(text)
         if (challenge == null) error = "That QR code isn't a PurgeMark station challenge."
-        else startProof(challenge)
+        else flow.startProof(challenge)
     }
     val saveDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val r = record
@@ -157,7 +184,7 @@ private fun PurgeMarkFlow(activity: MainActivity) {
                             .setBeepEnabled(false),
                     )
                 },
-                onSelf = { startProof(Challenge.selfGenerated()) },
+                onSelf = { flow.startProof(Challenge.selfGenerated()) },
             )
             Step.PROOF -> ProofStep(
                 record = record!!,
