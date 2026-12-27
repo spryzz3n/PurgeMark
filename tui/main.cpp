@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -132,6 +133,8 @@ public:
         screen_ = &screen;
         auto root = Container::Tab({list_screen(), setup_screen(), progress_screen(), result_screen()}, &page_);
         screen.Loop(root);
+        // Ctrl+C, or a closed terminal, ends the screen even in the middle of an erase.
+        if (erasing_) return finish_after_screen();
         if (worker_.joinable()) worker_.join();
         return 0;
     }
@@ -170,6 +173,7 @@ private:
     std::atomic<std::uint64_t> done_{0};
     std::atomic<std::uint64_t> total_{1};
     std::atomic<bool> cancel_{false};
+    std::atomic<bool> erasing_{false};
     std::atomic<bool> verifying_{false};
     std::chrono::steady_clock::time_point started_;
     // When the read-back started, so a full one gets its own rate and ETA.
@@ -454,6 +458,7 @@ private:
         verifying_ = false;
         started_ = std::chrono::steady_clock::now();
         page_ = kProgress;
+        erasing_ = true;
 
         if (worker_.joinable()) worker_.join();
         worker_ = std::thread([this, job, key = *key, attestation, op = operator_name_] {
@@ -487,9 +492,42 @@ private:
                 key_note_ = (attestation == pm::Attestation::OperatorKey ? "operator key " : "self-attested key ") +
                             pm::key_id(key.public_raw());
             }
+            erasing_ = false;
             screen_->Post([this] { page_ = kResult; });
             screen_->PostEvent(Event::Custom);
         });
+    }
+
+    // The screen is gone but the erase isn't: say so, stop it if it can be stopped,
+    // wait for it and print where the certificate went. Without this the terminal
+    // just sat blank until the erase ended, which can be hours.
+    int finish_after_screen() {
+        // Another Ctrl+C would kill us and lose the certificate.
+        std::signal(SIGINT, SIG_IGN);
+        if (pm::can_cancel(running_method_)) {
+            cancel_ = true;
+            std::cout << "Stopping the overwrite. The drive will be left partially erased.\n";
+        } else {
+            std::cout << pm::kNoCancelNote << "\nWaiting for it to finish...\n";
+        }
+        std::cout.flush();
+        worker_.join();
+
+        std::lock_guard lock(result_mu_);
+        const auto& s = result_.sanitization;
+        const bool erased = s.completed && result_.verification.passed();
+        std::cout << (erased ? "Erase finished and verified.\n"
+                             : "Erase did not complete" + (s.error.empty() ? "" : ": " + s.error) + "\n");
+        if (!cert_) {
+            std::cout << "Certificate not created: " << cert_error_ << "\n";
+        } else if (cert_save_.saved()) {
+            std::cout << "Certificate: " << cert_save_.path << "\n";
+        } else {
+            std::cout << "Certificate not saved to " << opts_.out_dir << ": " << cert_save_.error << "\n"
+                      << (cert_save_.path.empty() ? "It could not be kept anywhere else either.\n"
+                                                  : "Kept at " + cert_save_.path + " until power-off.\n");
+        }
+        return erased && cert_save_.saved() ? 0 : 1;
     }
 
     // --- screen 3: progress --------------------------------------------------------
