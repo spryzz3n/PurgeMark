@@ -80,8 +80,29 @@ So this run shows verification catching a bad erase that the drive had reported 
 
 The Android flow was run once on a Redmi Note 7S (Android 10, MIUI 12.5, full-disk encryption, TEE key). MIUI refuses `adb install`, so the APK was copied to the phone and installed from the file manager. `pmark android begin` made the challenge, the record came off the phone with `adb pull`, and `pmark android verify` with Google's current roots gave `PASSED`. The app's reset then ran without MIUI stepping in, and the phone came back at its setup screen.
 
-## Not tested yet
+## 0.4.2 on real hardware
 
-An overwrite hasn't passed on a real drive yet. The only one tried was the faulty disk above.
+The 0.4.2 ISO and APK were tested on a Dell desktop with the same Samsung SSD 980 500GB, a healthy 1 TB WD hard drive in a USB enclosure with a JMicron bridge, and the Redmi Note 7S.
+
+On the SSD:
+
+- NVMe Format with SES=2 from the terminal UI finished as Purge, with 0 of 1002 samples left over. `pmark verify-cert` on that certificate, with no trusted key given, said `NOT TRUSTED` and exited 1, as it should.
+- Ctrl+C in the terminal UI during an overwrite stopped it after 16.2 GB, printed that the drive was left partially erased, and saved the certificate before returning to the shell.
+- `pmark erase --method overwrite --full-verify` wrote all 500 GB and read every byte back with 0 mismatches. Writing started at 1.9 GB/s and dropped to about 300 MB/s once the drive's SLC cache filled, for an average of 356 MB/s. The read-back was timed on its own and ran at 1.9 GB/s.
+- `--samples 0` and `--samples 12abc` were refused with exit code 2.
+
+On the hard drive, a software overwrite from the graphical app wrote all 931.5 GiB and passed sampled verification with 0 mismatches. The certificate was saved to the `PM-CERTS` stick. This is the first overwrite to pass on a real drive. The ATA identify data came through the USB bridge (serial number and the drive's own Security Erase estimate), and the new HPA/DCO warning showed, since the bridge doesn't pass those commands.
+
+On the phone, the 0.4.2 APK installed over 0.4.1 as an update. Rotating the phone kept the app on the same step, and on the record step it kept the same record. `pmark android verify` gave `PASSED` with a TEE key, a matching station challenge and a trusted Google root. Running `pmark android begin` a second time after the phone had scanned the first code gave `NOT PROVEN`, because the record no longer matched the saved challenge. That is the intended result.
+
+Found during this session, not fixed yet:
+
+- The first overwrite of the hard drive stopped at about 40% when Cage, the compositor the graphical app runs in, exited. The app lost its display and quit, the erase thread with it, and the kiosk restarted at the drive list with no certificate and no message. It happened while tty2 was in front. The rerun, with tty1 kept in front, finished normally. An erase should not depend on the window staying up.
+- Through the JMicron bridge the drive shows as "Tech" with firmware 3202, the bridge's own values, although the real model is readable from the identify data.
+- USB sticks show as `hdd` in `pmark list`, because the kernel reports them as rotational.
+- The graphical app only finds drives at start and on Rescan. A drive that came up late was missing until Rescan was pressed.
+- The live system has no `curl`, so Google's roots for `pmark android verify` have to be brought in on a stick. `tests/data/android/google-roots.pem` in this repo works.
+
+## Not tested yet
 
 ATA SANITIZE and NVMe Sanitize's overwrite action haven't run against real hardware. The hidden-area check hasn't met a real HPA or DCO either: that needs a drive on a SATA port, because the USB enclosure I tried doesn't pass the commands through properly.
